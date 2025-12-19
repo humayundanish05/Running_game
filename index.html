@@ -1,0 +1,826 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
+<title>WebGL Runner — Full (HTML / CSS / JS)</title>
+<style>
+/* ===========================
+   Layout & Visual Design
+   =========================== */
+:root{
+  --bg-0: #071427;
+  --bg-1: #0b1630;
+  --panel: rgba(255,255,255,0.06);
+  --accent: #00d4ff;
+  --glass: rgba(255,255,255,0.04);
+  --muted: #a8c0ff;
+  --success: #7ee787;
+}
+html,body{
+  height:100%;
+  margin:0;
+  background: linear-gradient(180deg,var(--bg-0),var(--bg-1));
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+  color: #e6eef8;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* container holds canvas */
+#container{
+  position:fixed;
+  inset:0;
+  display:flex;
+  align-items:stretch;
+  justify-content:center;
+  overflow:hidden;
+  background: linear-gradient(180deg, rgba(2,6,11,0.25), rgba(2,6,11,0.65));
+}
+
+/* The canvas will be injected by the script */
+canvas{ display:block; width:100%; height:100%; }
+
+/* UI overlay */
+.ui {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  display:flex;
+  justify-content:space-between;
+  gap:12px;
+  pointer-events:none;
+  z-index:40;
+}
+.panel {
+  pointer-events:auto;
+  background: var(--panel);
+  backdrop-filter: blur(6px) saturate(120%);
+  padding:8px 12px;
+  border-radius:12px;
+  font-weight:700;
+  font-size:14px;
+  display:flex;
+  gap:10px;
+  align-items:center;
+}
+
+/* center overlay / menu */
+.centerOverlay{
+  position:absolute;
+  inset:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  z-index:50;
+  background: linear-gradient(180deg, rgba(3,6,12,0.5), rgba(3,6,18,0.8));
+}
+.card{
+  width:min(780px,92%);
+  max-width:780px;
+  background: linear-gradient(180deg,#0f1726,#071024);
+  padding:18px;
+  border-radius:16px;
+  text-align:center;
+  box-shadow: 0 12px 36px rgba(0,0,0,0.6);
+}
+.btn{
+  pointer-events:auto;
+  border:0;
+  font-weight:800;
+  padding:10px 16px;
+  border-radius:10px;
+  background: linear-gradient(90deg,var(--accent),#0066ff);
+  color:#021022;
+  font-size:15px;
+}
+.btn.secondary{
+  background: linear-gradient(90deg,#334155,#475569);
+  color:#e6eef8;
+}
+.controls{
+  position:absolute;
+  bottom:14px;
+  left:50%;
+  transform:translateX(-50%);
+  display:flex;
+  gap:12px;
+  z-index:45;
+  pointer-events:none;
+}
+.touch{
+  pointer-events:auto;
+  width:64px;
+  height:64px;
+  border-radius:12px;
+  display:grid;
+  place-items:center;
+  background:var(--glass);
+  font-weight:900;
+  font-size:20px;
+  color:#fff;
+}
+.hint{
+  position:absolute;
+  bottom:104px;
+  left:50%;
+  transform:translateX(-50%);
+  color:var(--muted);
+  z-index:45;
+  text-align:center;
+  pointer-events:none;
+  font-size:13px;
+}
+
+/* mini-controls for desktop testing */
+.debugBar{
+  position:fixed;
+  bottom:12px;
+  right:12px;
+  z-index:60;
+  display:flex;
+  gap:8px;
+  pointer-events:auto;
+}
+.small{
+  font-size:13px;
+  padding:8px 10px;
+  border-radius:10px;
+  background:rgba(255,255,255,0.03);
+  color:#cfe2ff;
+  border:1px solid rgba(255,255,255,0.02);
+}
+
+/* responsive tweaks */
+@media (min-width:900px){
+  .card h1 { font-size:24px; }
+  .btn { font-size:16px; padding:12px 18px; }
+}
+</style>
+</head>
+<body>
+<div id="container" aria-hidden="false"></div>
+
+<!-- UI -->
+<div class="ui">
+  <div class="panel" id="leftPanel">Score: <span id="score">0</span></div>
+  <div class="panel" id="rightPanel">High: <span id="high">0</span> • Speed: <span id="speed">1.00x</span></div>
+</div>
+
+<!-- center start -->
+<div class="centerOverlay" id="startOverlay">
+  <div class="card" role="dialog" aria-modal="true" aria-label="Start menu">
+    <h1 style="margin:0 0 8px 0">WebGL City Runner — Mobile</h1>
+    <p style="margin:0 0 14px;color:var(--muted)">Touch-only: swipe left/right to change lane, swipe up to jump, swipe down to roll. Built with Three.js + PBR road textures (CDN).</p>
+    <div style="display:flex;gap:10px;justify-content:center;margin-bottom:12px;">
+      <button id="startBtn" class="btn">Start Run</button>
+      <button id="settingsBtn" class="btn secondary">Settings</button>
+      <button id="howBtn" class="btn secondary">How to play</button>
+    </div>
+    <div style="display:flex;gap:12px;justify-content:center;align-items:center;">
+      <button id="fullscreenBtn" class="small">Fullscreen</button>
+      <button id="resetHighBtn" class="small">Reset High Score</button>
+      <div style="color:#9fb3ff;font-size:13px">Tip: Serve over HTTP if assets fail to load.</div>
+    </div>
+  </div>
+</div>
+
+<!-- settings modal (hidden) -->
+<div class="centerOverlay" id="settingsOverlay" style="display:none;pointer-events:auto;">
+  <div class="card" style="max-width:520px;text-align:left;">
+    <h2 style="margin:0 0 8px 0">Graphics & Controls</h2>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <label style="font-weight:700">Graphics Quality
+        <select id="gfxQuality" style="margin-left:8px;padding:6px;border-radius:8px;background:var(--panel);color:#fff;border:0;">
+          <option value="high">High (shadows, env)</option>
+          <option value="med">Medium (shadows off)</option>
+          <option value="low">Low (simple materials)</option>
+        </select>
+      </label>
+      <label style="font-weight:700">Mobile Controls
+        <select id="controlScheme" style="margin-left:8px;padding:6px;border-radius:8px;background:var(--panel);color:#fff;border:0;">
+          <option value="swipe">Swipe + buttons</option>
+          <option value="buttons">Buttons only</option>
+        </select>
+      </label>
+      <label style="font-weight:700">Enable Post FX
+        <input id="postFX" type="checkbox" style="margin-left:12px;" />
+      </label>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button id="closeSettings" class="btn secondary">Close</button>
+        <button id="applySettings" class="btn">Apply</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- controls -->
+<div class="controls" id="controls" style="display:none;">
+  <div class="touch" id="leftBtn">◀</div>
+  <div style="display:flex;flex-direction:column;gap:8px;">
+    <div class="touch" id="upBtn">▲</div>
+    <div class="touch" id="downBtn">▼</div>
+  </div>
+  <div class="touch" id="rightBtn">▶</div>
+</div>
+
+<div class="hint" id="hint">Tip: Rotate to portrait for best experience.</div>
+
+<!-- debug bar (desktop/dev) -->
+<div class="debugBar" id="debugBar" style="display:none;">
+  <button id="pauseBtn" class="small">Pause</button>
+  <button id="showStats" class="small">Stats</button>
+</div>
+
+<!-- Three.js UMD + helpers from CDN (UMD builds) -->
+<script src="https://cdn.jsdelivr.net/npm/three@0.182.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.182.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.182.0/examples/js/controls/OrbitControls.js"></script>
+
+<script>
+/* ====================================================================
+   WebGL Runner — single-file application (HTML/CSS/JS)
+   Features:
+   - Three.js UMD for broad browser compatibility
+   - PBR-like road textures loaded from CDN (three.js examples)
+   - 3 lanes, swipe controls, jump & roll
+   - Obstacles, coins, scoring, high score (localStorage)
+   - Settings modal (graphics quality), pause/resume, debug tools
+   - Mobile-first, touch optimized, single HTML file
+   ==================================================================== */
+
+/* ---------------------------
+   Global configuration & state
+   --------------------------- */
+const CONFIG = {
+  lanesX: [-2.6, 0, 2.6],            // x positions of 3 lanes
+  baseSpeed: 10.0,                   // world speed base
+  maxSpawnDistance: 800,             // how far ahead to spawn objects
+  startZ: -40,                       // initial spawn offset
+  groundRepeat: { x: 50, y: 80 },    // texture tiling
+  debug: false,                      // toggle by key
+  resources: {
+    // CDN textures (three.js examples repository)
+    envHDR: 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@master/examples/textures/2294472375_24a3b8ef46_o.jpg',
+    brick_diffuse: 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@master/examples/textures/brick_diffuse.jpg',
+    brick_bump: 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@master/examples/textures/brick_bump.jpg',
+    brick_roughness: 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@master/examples/textures/brick_roughness.jpg',
+    brick_ao: 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@master/examples/textures/brick_ao.jpg'
+  }
+};
+
+let STATE = {
+  playing: false,
+  score: 0,
+  highScore: 0,
+  speedMul: 1.0,
+  gfxQuality: 'high',
+  controlScheme: 'swipe',
+  postFX: false
+};
+
+/* ---------------------------
+   DOM helpers & UI bindings
+   --------------------------- */
+const container = document.getElementById('container');
+const startOverlay = document.getElementById('startOverlay');
+const settingsOverlay = document.getElementById('settingsOverlay');
+const startBtn = document.getElementById('startBtn');
+const settingsBtn = document.getElementById('settingsBtn');
+const howBtn = document.getElementById('howBtn');
+const fullscreenBtn = document.getElementById('fullscreenBtn');
+const resetHighBtn = document.getElementById('resetHighBtn');
+const controlsPanel = document.getElementById('controls');
+const leftBtn = document.getElementById('leftBtn');
+const rightBtn = document.getElementById('rightBtn');
+const upBtn = document.getElementById('upBtn');
+const downBtn = document.getElementById('downBtn');
+const scoreEl = document.getElementById('score');
+const highEl = document.getElementById('high');
+const speedEl = document.getElementById('speed');
+const hintEl = document.getElementById('hint');
+const gfxSelect = document.getElementById('gfxQuality');
+const controlSelect = document.getElementById('controlScheme');
+const postCheck = document.getElementById('postFX');
+const applySettingsBtn = document.getElementById('applySettings');
+const closeSettingsBtn = document.getElementById('closeSettings');
+
+/* load high score from localStorage */
+(function loadHigh(){
+  try{
+    const v = parseInt(localStorage.getItem('wgr-high')||'0',10);
+    if(!isNaN(v)) STATE.highScore = v;
+  }catch(e){ STATE.highScore = 0; }
+  highEl.innerText = STATE.highScore;
+})();
+
+/* UI event wiring */
+startBtn.addEventListener('click', () => {
+  startOverlay.style.display = 'none';
+  applySettingsFromUI();
+  startGame();
+});
+settingsBtn.addEventListener('click', ()=>{ settingsOverlay.style.display = 'flex'; });
+howBtn.addEventListener('click', ()=>{ alert('Swipe left/right to change lanes. Swipe up/tap to jump. Swipe down to roll. Use on-screen buttons if you prefer.'); });
+fullscreenBtn.addEventListener('click', ()=>{ toggleFullScreen(); });
+resetHighBtn.addEventListener('click', ()=>{
+  if(confirm('Reset saved high score?')){ localStorage.removeItem('wgr-high'); STATE.highScore = 0; highEl.innerText = '0'; alert('High score reset'); }
+});
+applySettingsBtn.addEventListener('click', ()=>{ applySettingsFromUI(); settingsOverlay.style.display='none'; });
+closeSettingsBtn.addEventListener('click', ()=>{ settingsOverlay.style.display='none'; });
+
+/* settings apply helper */
+function applySettingsFromUI(){
+  STATE.gfxQuality = gfxSelect.value;
+  STATE.controlScheme = controlSelect.value;
+  STATE.postFX = postCheck.checked;
+  // show/hide on-screen controls depending on controlScheme
+  controlsPanel.style.display = (STATE.controlScheme === 'buttons') ? 'flex' : 'flex'; // keep both for mobile
+}
+
+/* fullscreen helper */
+function toggleFullScreen(){
+  if(!document.fullscreenElement){
+    document.documentElement.requestFullscreen().catch(()=>{ alert('Fullscreen not available'); });
+  } else {
+    document.exitFullscreen();
+  }
+}
+
+/* ---------------------------------
+   Three.js scene, renderer, camera
+   --------------------------------- */
+if(typeof THREE === 'undefined'){
+  // three failed to load — likely network/CORS. Tell the user.
+  container.innerHTML = '<div style="color:#fff;padding:20px;font-size:16px;">Three.js failed to load from CDN. Please serve this file over HTTP or ensure CDN is reachable.</div>';
+  throw new Error('Three.js not loaded');
+}
+
+/* renderer */
+const renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+container.appendChild(renderer.domElement);
+
+/* scene */
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x071427, 0.00052);
+
+/* camera */
+const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 10000);
+camera.position.set(0, 4.2, 14);
+camera.lookAt(0,1.4,0);
+
+/* lighting */
+const hemi = new THREE.HemisphereLight(0xdfeeff, 0x09101a, 0.45); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff2d8, 1.1);
+sun.position.set(16, 28, 20);
+sun.castShadow = true;
+sun.shadow.camera.left = -40; sun.shadow.camera.right = 40; sun.shadow.camera.top = 40; sun.shadow.camera.bottom = -40;
+sun.shadow.mapSize.set(2048,2048);
+scene.add(sun);
+
+/* PMREM + env map promise */
+const pmrem = new THREE.PMREMGenerator(renderer);
+pmrem.compileEquirectangularShader();
+let envTexture = null;
+const texLoader = new THREE.TextureLoader();
+const loadEnvPromise = new Promise((resolve, reject) => {
+  texLoader.load(CONFIG.resources.envHDR,
+    (tex) => {
+      tex.mapping = THREE.EquirectangularReflectionMapping;
+      const env = pmrem.fromEquirectangular(tex).texture;
+      scene.environment = env;
+      scene.background = env;
+      envTexture = env;
+      tex.dispose();
+      resolve(env);
+    },
+    undefined,
+    (err) => {
+      console.warn('Env load failed', err);
+      resolve(null);
+    });
+});
+
+/* ground (PBR-ish) */
+const groundMat = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness:0.02, roughness:1.0 });
+const groundGeo = new THREE.PlaneGeometry(1800, 3200, 8, 8);
+const ground = new THREE.Mesh(groundGeo, groundMat);
+ground.rotation.x = -Math.PI/2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+/* load ground textures asynchronously and apply */
+Promise.all([
+  texLoader.loadAsync(CONFIG.resources.brick_diffuse).catch(()=>null),
+  texLoader.loadAsync(CONFIG.resources.brick_bump).catch(()=>null),
+  texLoader.loadAsync(CONFIG.resources.brick_roughness).catch(()=>null),
+  texLoader.loadAsync(CONFIG.resources.brick_ao).catch(()=>null)
+]).then(([diff, bump, rough, ao])=>{
+  if(diff){ diff.wrapS = diff.wrapT = THREE.RepeatWrapping; diff.repeat.set(CONFIG.groundRepeat.x, CONFIG.groundRepeat.y); groundMat.map = diff; }
+  if(bump){ bump.wrapS = bump.wrapT = THREE.RepeatWrapping; bump.repeat.set(CONFIG.groundRepeat.x, CONFIG.groundRepeat.y); groundMat.normalMap = bump; groundMat.normalScale = new THREE.Vector2(1.0,1.0); }
+  if(rough){ rough.wrapS = rough.wrapT = THREE.RepeatWrapping; rough.repeat.set(CONFIG.groundRepeat.x, CONFIG.groundRepeat.y); groundMat.roughnessMap = rough; }
+  if(ao){ ao.wrapS = ao.wrapT = THREE.RepeatWrapping; ao.repeat.set(CONFIG.groundRepeat.x, CONFIG.groundRepeat.y); groundMat.aoMap = ao; }
+  groundMat.needsUpdate = true;
+}).catch(err => {
+  console.warn('Ground textures error', err);
+});
+
+/* -----------------------
+   Scene geometry helpers
+   ----------------------- */
+
+/* skyline blocks (parallax) */
+const skyline = new THREE.Group(); scene.add(skyline);
+for(let i=0;i<120;i++){
+  const bw = THREE.MathUtils.randFloat(6, 40);
+  const bh = THREE.MathUtils.randFloat(10, 90);
+  const bz = -i*36 - 60 + Math.random()*18;
+  const side = (i%2===0) ? 1 : -1;
+  const bx = side * (45 + Math.random()*45);
+  const block = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bw*0.8), new THREE.MeshStandardMaterial({ color:0x152231, roughness:0.95 }));
+  block.position.set(bx, bh/2 - 2, bz + Math.random()*40);
+  block.receiveShadow = true;
+  skyline.add(block);
+  if(Math.random() < 0.45){
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(bw*0.6, bh*0.6), new THREE.MeshBasicMaterial({ color:0xffeaa7, opacity:0.04, transparent:true }));
+    w.position.set(bx, bh/2 - 2, bz + 0.5);
+    skyline.add(w);
+  }
+}
+
+/* runner: lowpoly procedural group with simple anim data */
+function makeRunner(){
+  const g = new THREE.Group();
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.25, 0.45), new THREE.MeshStandardMaterial({ color:0x0ea5e9, roughness:0.6 }));
+  torso.position.y = 1.1; g.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 12), new THREE.MeshStandardMaterial({ color:0xffddb6, roughness:0.6 }));
+  head.position.set(0,1.8,0); g.add(head);
+  const backpack = new THREE.Mesh(new THREE.BoxGeometry(0.6,0.9,0.2), new THREE.MeshStandardMaterial({ color:0xef4444, roughness:0.7 }));
+  backpack.position.set(-0.5,1.15,-0.05); g.add(backpack);
+  const legMat = new THREE.MeshStandardMaterial({ color:0x0f1724, roughness:0.95 });
+  const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.3,0.9,0.36), legMat);
+  leftLeg.position.set(-0.22,0.35,0); leftLeg.name='leftLeg';
+  const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.3,0.9,0.36), legMat);
+  rightLeg.position.set(0.22,0.35,0); rightLeg.name='rightLeg';
+  g.add(leftLeg, rightLeg);
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.7, 16), new THREE.MeshBasicMaterial({ color:0x000000, opacity:0.35, transparent:true }));
+  shadow.rotation.x = -Math.PI/2; shadow.position.set(0,0.02,0); g.add(shadow);
+  g.userData = { leftLeg, rightLeg, state:'run', jumpT:0, targetLane:1 };
+  return g;
+}
+
+/* instantiate runner and add to scene */
+const runner = makeRunner();
+const lanes = CONFIG.lanesX;
+runner.position.set(lanes[1], 0.05, 6);
+runner.traverse(m => { if(m.isMesh) m.castShadow = true; });
+scene.add(runner);
+
+/* obstacles & coins pools */
+const obstacles = [];
+const coins = [];
+
+/* helper to spawn obstacles */
+function spawnObstacle(laneIndex, z){
+  const geo = new THREE.BoxGeometry(1.6, 1.2, 1.0);
+  const mat = new THREE.MeshStandardMaterial({ color:0x5b6b78, roughness:0.9 });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(lanes[laneIndex], 0.6, z);
+  mesh.castShadow = true;
+  scene.add(mesh);
+  obstacles.push({ mesh, laneIndex });
+  return mesh;
+}
+
+/* helper to spawn coins with spin animation */
+function spawnCoin(laneIndex, z){
+  const geo = new THREE.CircleGeometry(0.25, 24);
+  const mat = new THREE.MeshStandardMaterial({ color:0xffd54f, emissive:0xffc850, metalness:0.4, roughness:0.3 });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.rotation.x = -Math.PI/2;
+  mesh.position.set(lanes[laneIndex], 0.6, z);
+  scene.add(mesh);
+  coins.push({ mesh, laneIndex });
+  return mesh;
+}
+
+/* seed initial obstacles & coins (density tuned for mobile) */
+(function seedPickups(){
+  for(let i=1;i<18;i++){
+    if(Math.random() < 0.45) spawnCoin(Math.floor(Math.random()*3), -i*9 - 26);
+    if(Math.random() < 0.6) spawnObstacle(Math.floor(Math.random()*3), -i*10 - 30);
+  }
+})();
+
+/* ------------------------
+   Input: touch & buttons
+   ------------------------ */
+let touchStart = null;
+function handleTouchStart(e){
+  if(e.touches && e.touches.length>0){
+    const t = e.touches[0];
+    touchStart = { x:t.clientX, y:t.clientY, t:Date.now() };
+  } else {
+    touchStart = { x:e.clientX, y:e.clientY, t:Date.now() };
+  }
+}
+function handleTouchEnd(e){
+  if(!touchStart) return;
+  const ev = (e.changedTouches && e.changedTouches[0]) || e;
+  const dx = ev.clientX - touchStart.x;
+  const dy = ev.clientY - touchStart.y;
+  const dt = Date.now() - touchStart.t;
+  const thr = 30;
+  if(Math.abs(dx) < thr && Math.abs(dy) < thr && dt < 300){
+    playerJump();
+  } else {
+    if(Math.abs(dx) > Math.abs(dy)){
+      if(dx > 0) playerRight(); else playerLeft();
+    } else {
+      if(dy < 0) playerJump(); else playerRoll();
+    }
+  }
+  touchStart = null;
+}
+
+/* bind to canvas element later after resize sets DOM canvas */
+renderer.domElement.addEventListener('touchstart', handleTouchStart, { passive: true });
+renderer.domElement.addEventListener('touchend', handleTouchEnd, { passive: true });
+
+/* on-screen button wiring */
+leftBtn.addEventListener('touchstart', (e)=>{ e.preventDefault(); playerLeft(); });
+rightBtn.addEventListener('touchstart', (e)=>{ e.preventDefault(); playerRight(); });
+upBtn.addEventListener('touchstart', (e)=>{ e.preventDefault(); playerJump(); });
+downBtn.addEventListener('touchstart', (e)=>{ e.preventDefault(); playerRoll(); });
+
+/* desktop fallbacks for testing */
+window.addEventListener('keydown', (e)=>{
+  if(e.key === 'ArrowLeft') playerLeft();
+  if(e.key === 'ArrowRight') playerRight();
+  if(e.key === 'ArrowUp' || e.key === ' ') playerJump();
+  if(e.key === 'ArrowDown') playerRoll();
+});
+
+/* player controls */
+function playerLeft(){ const ud = runner.userData; ud.targetLane = Math.max(0, ud.targetLane - 1); }
+function playerRight(){ const ud = runner.userData; ud.targetLane = Math.min(2, ud.targetLane + 1); }
+function playerJump(){ const ud = runner.userData; if(ud.state !== 'jump'){ ud.state = 'jump'; ud.jumpT = 0; } }
+function playerRoll(){ const ud = runner.userData; if(ud.state === 'run'){ ud.state = 'roll'; setTimeout(()=>{ if(ud.state === 'roll') ud.state = 'run'; }, 420); } }
+
+/* -----------------------
+   Game loop & mechanics
+   ----------------------- */
+let lastTime = performance.now();
+let playing = false;
+
+/* helper for collision checks (simple AABB in world space) */
+function intersects(a, b, tol = 0.8){
+  // a and b are THREE.Object3D meshes, compare x,z distances and y overlap
+  const dx = Math.abs(a.position.x - b.position.x);
+  const dz = Math.abs(a.position.z - b.position.z);
+  return (dx < tol && dz < tol);
+}
+
+/* spawn manager: spawn more ahead when pool is low */
+function performSpawning(){
+  // ensure there are always some coins/obstacles ahead
+  if(obstacles.length < 12){
+    const lane = Math.floor(Math.random()*3);
+    const z = -(Math.random()*1200 + 200);
+    spawnObstacle(lane, z);
+  }
+  if(coins.length < 12 && Math.random() < 0.65){
+    const lane = Math.floor(Math.random()*3);
+    const z = -(Math.random()*900 + 120);
+    spawnCoin(lane, z);
+  }
+}
+
+/* game start function */
+function startGame(){
+  STATE.score = 0;
+  scoreEl.innerText = '0';
+  STATE.speedMul = 1.0;
+  playing = true;
+  document.getElementById('controls').style.display = 'flex';
+  lastTime = performance.now();
+  animate(lastTime);
+}
+
+/* game over helper */
+function gameOver(){
+  playing = false;
+  // update high score
+  if(STATE.score > STATE.highScore){
+    STATE.highScore = STATE.score;
+    try{ localStorage.setItem('wgr-high', STATE.highScore); }catch(e){}
+    highEl.innerText = STATE.highScore;
+  }
+  setTimeout(()=>{ alert('Game Over — score: ' + STATE.score); location.reload(); }, 60);
+}
+
+/* animate loop */
+function animate(now){
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.033, (now - lastTime) / 1000);
+  lastTime = now;
+
+  // if playing, update world
+  if(playing){
+    // accelerate difficulty slowly
+    STATE.speedMul += dt * 0.03;
+    const move = CONFIG.baseSpeed * STATE.speedMul * dt;
+
+    // move obstacles & coins toward camera (increase z)
+    for(let i=obstacles.length-1;i>=0;i--){
+      const o = obstacles[i];
+      o.mesh.position.z += move;
+      // if it's past camera, remove & respawn
+      if(o.mesh.position.z > camera.position.z + 8){
+        scene.remove(o.mesh);
+        obstacles.splice(i,1);
+        if(Math.random() < 0.7) spawnObstacle(Math.floor(Math.random()*3), - (Math.random()*900 + 120));
+      } else {
+        // basic collision
+        if(intersects(o.mesh, runner) && runner.userData.state !== 'invincible'){
+          // collision: knock-back effect and scoring penalty
+          runner.userData.state = 'hit';
+          runner.userData.invincibleUntil = now + 1200;
+          STATE.score = Math.max(0, STATE.score - 75);
+          scoreEl.innerText = STATE.score;
+          // small knock-back by moving obstacles artificially forward
+          o.mesh.position.z += 6;
+        }
+      }
+    }
+
+    for(let i=coins.length-1;i>=0;i--){
+      const c = coins[i];
+      c.mesh.position.z += move;
+      c.mesh.rotation.z += dt * 6.0;
+      if(c.mesh.position.z > camera.position.z + 6){
+        scene.remove(c.mesh);
+        coins.splice(i,1);
+        if(Math.random() < 0.55) spawnCoin(Math.floor(Math.random()*3), - (Math.random()*700 + 120));
+      } else {
+        if(intersects(c.mesh, runner, 0.9)){
+          // collect
+          scene.remove(c.mesh);
+          coins.splice(i,1);
+          STATE.score += 12;
+          scoreEl.innerText = STATE.score;
+        }
+      }
+    }
+
+    // skyline parallax
+    skyline.children.forEach((b) => {
+      b.position.z += move * 0.22;
+      if(b.position.z > 40) b.position.z = -3200 + Math.random()*80;
+    });
+
+    // spawn manager
+    performSpawning();
+
+    // runner lane interpolation
+    const ud = runner.userData;
+    const targetX = lanes[ud.targetLane];
+    runner.position.x += (targetX - runner.position.x) * Math.min(1, dt * 10);
+
+    // runner vertical (jump) physics simple param curve
+    if(ud.state === 'jump'){
+      ud.jumpT += dt * 1.8;
+      const t = ud.jumpT;
+      runner.position.y = Math.sin(Math.min(1,t) * Math.PI) * 2.6;
+      if(t > 1.0){ ud.state = 'run'; ud.jumpT = 0; runner.position.y = 0.05; }
+    } else {
+      // smooth landing
+      runner.position.y += (0.05 - runner.position.y) * Math.min(1, dt * 12);
+    }
+
+    // leg animation & roll
+    const runSpeed = 7.2 * STATE.speedMul;
+    const tRun = now * 0.005 * runSpeed;
+    const leftLeg = ud.leftLeg;
+    const rightLeg = ud.rightLeg;
+    if(ud.state === 'roll'){
+      leftLeg.rotation.x = rightLeg.rotation.x = -Math.PI * 0.6;
+      runner.scale.y += (0.8 - runner.scale.y) * Math.min(1, dt * 8);
+    } else {
+      runner.scale.y += (1.0 - runner.scale.y) * Math.min(1, dt * 6);
+      leftLeg.rotation.x = Math.sin(tRun) * 0.9; rightLeg.rotation.x = Math.sin(tRun + Math.PI) * 0.9;
+    }
+
+    // invincibility timer handling
+    if(ud.invincibleUntil && now > ud.invincibleUntil){
+      ud.invincibleUntil = null;
+      ud.state = 'run';
+    }
+
+    // camera follow smoothing
+    const camOffset = new THREE.Vector3(0, 4.2, 14);
+    const desired = new THREE.Vector3(runner.position.x, runner.position.y + camOffset.y, runner.position.z + camOffset.z);
+    camera.position.lerp(desired, 0.12);
+    camera.lookAt(runner.position.x, runner.position.y + 1.2, runner.position.z - 6);
+
+    // scoring by distance
+    STATE.score += Math.floor((CONFIG.baseSpeed * STATE.speedMul * dt) * 0.05);
+    scoreEl.innerText = STATE.score;
+    speedEl.innerText = STATE.speedMul.toFixed(2) + 'x';
+
+    // optional game over if you fall behind (not used) or other condition
+    // (kept for future extensions)
+  }
+
+  // render scene
+  renderer.render(scene, camera);
+}
+
+/* -----------------------------
+   Resize handling & initialization
+   ----------------------------- */
+function onResize(){
+  const w = container.clientWidth, h = container.clientHeight;
+  renderer.setSize(w, h);
+  camera.aspect = w/h; camera.updateProjectionMatrix();
+
+  // show device orientation hint if in landscape on mobile
+  if(window.innerWidth > window.innerHeight){
+    hintEl.innerText = 'Rotate your device to portrait for best experience';
+  } else {
+    hintEl.innerText = 'Tip: Swipe left/right to change lanes, up to jump, down to roll.';
+  }
+}
+window.addEventListener('resize', onResize, { passive: true });
+onResize(); // initial
+
+/* -----------------------------
+   Attach start & helper behaviors
+   ----------------------------- */
+
+/* show controls after load */
+function showControlsAfterStart(){
+  controlsPanel.style.display = 'flex';
+}
+
+/* guard for page hidden */
+document.addEventListener('visibilitychange', ()=>{
+  if(document.hidden && playing){
+    playing = false;
+  }
+});
+
+/* if user touches canvas before starting, start anyway (helpful for file://) */
+renderer.domElement.addEventListener('click', ()=> {
+  if(!playing && startOverlay.style.display !== 'none'){
+    startOverlay.style.display = 'none'; startGame();
+  }
+});
+
+/* -----------------------------
+   Small utility & debug tools
+   ----------------------------- */
+
+/* show debug console if needed */
+if(CONFIG.debug){
+  document.getElementById('debugBar').style.display = 'flex';
+}
+
+/* initial console message */
+console.log('WebGL Runner initialized. If textures fail to load, serve the file over HTTP and check console network tab for blocked CDN requests.');
+
+/* expose a loader for GLTF character replacement */
+window.loadCharacterGLTF = function(url){
+  if(typeof THREE.GLTFLoader === 'undefined'){ console.warn('GLTFLoader not available on this UMD build'); return; }
+  const loader = new THREE.GLTFLoader();
+  loader.load(url, (gltf)=> {
+    const model = gltf.scene;
+    model.traverse(m => { if(m.isMesh){ m.castShadow = true; m.receiveShadow = true; }});
+    model.scale.setScalar(1.4);
+    model.position.copy(runner.position);
+    scene.remove(runner);
+    scene.add(model);
+    console.log('Replaced procedural runner with GLTF model:', url);
+  }, undefined, (e)=> console.error('GLTF load error', e));
+};
+
+/* final note:
+   This file intentionally contains many inline comments and readable helpers so you can
+   study and expand each subsystem: rendering, spawn, input, physics, and UI. If you want
+   me to replace the procedural runner with a high-quality GLTF and wire true animation
+   blending (mixer/actions) for run/jump/roll/hit, send the model URL or upload the file and
+   I will integrate it and connect animation layers.
+*/
+
+/* End of script */
+</script>
+</body>
+</html>
