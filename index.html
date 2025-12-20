@@ -4,6 +4,14 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
   <title>3D Car Game — Controls Polish</title>
+
+  <link rel="manifest" href="manifest.json" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="theme-color" content="#39b54a" />
+<link rel="apple-touch-icon" href="icon-192.png"/>
+  
+  
   <style>
     :root{--panel: rgba(255,255,255,0.04);--accent:#39b54a}
     html,body{height:100%;margin:0;font-family:Inter,system-ui,Roboto,Arial;background:linear-gradient(180deg,#87bfe6,#6aa6db);color:#111;overflow:hidden}
@@ -291,6 +299,22 @@ upFn(e); el.style.transform=''; }); // also prevent move from selecting
     window.__game = { start: startGame, reset: resetGame, pause: pauseGame };
     console.info('Controls polished: icons added (non-selectable), pointer-capture used for stable input, buttons moved horizontal.');
   </script>
+
+  <script>
+    // Register the Service Worker for Offline/PWA Support
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js')
+      .then(reg => {
+        console.log('PWA Service Worker registered successfully:', reg.scope);
+      })
+      .catch(err => {
+        console.error('PWA Service Worker registration failed:', err);
+      });
+  });
+}
+    
+  </script>
+script>
 </body>
-</html>
 
