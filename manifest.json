@@ -1,5 +1,5 @@
 {
-  "short_name": "3D Racer",
+  "short_name": "Racer",
   "name": "3D Street Racer - PWA",
   "icons": [
     {
@@ -13,7 +13,7 @@
       "sizes": "512x512"
     }
   ],
-  "start_url": ".",
+  "start_url": "./index.html",
   "display": "standalone",
   "theme_color": "#39b54a",
   "background_color": "#87bfe6",
